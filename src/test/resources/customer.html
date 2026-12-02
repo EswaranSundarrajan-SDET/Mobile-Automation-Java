@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Customer lookup</title>
+</head>
+<body>
+  <form id="login">
+    <label>Username <input id="login-username" name="username" required></label>
+    <label>Password <input id="login-password" name="password" type="password" required></label>
+    <button id="login-submit">Sign in</button>
+    <p id="login-error" role="alert" hidden>Invalid credentials</p>
+  </form>
+
+  <form id="customers" hidden>
+    <label>Customer ID <input id="customer-search" required></label>
+    <button id="customer-search-submit">Search</button>
+    <output id="customer-email" hidden></output>
+  </form>
+  <script>
+    const login = document.getElementById("login");
+    const customers = document.getElementById("customers");
+    const email = document.getElementById("customer-email");
+    let token;
+
+    login.addEventListener("submit", async event => {
+      event.preventDefault();
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(Object.fromEntries(new FormData(login)))
+      });
+      document.getElementById("login-error").hidden = response.ok;
+      if (response.ok) {
+        token = (await response.json()).token;
+        login.hidden = true;
+        customers.hidden = false;
+      }
+    });
+
+    customers.addEventListener("submit", async event => {
+      event.preventDefault();
+      email.hidden = true;
+      const id = document.getElementById("customer-search").value;
+      const response = await fetch("/api/customers/" + encodeURIComponent(id), {
+        headers: {Authorization: "Bearer " + token}
+      });
+      email.textContent = response.ok ? (await response.json()).email : "Customer unavailable";
+      email.hidden = false;
+    });
+  </script>
+</body>
+</html>
