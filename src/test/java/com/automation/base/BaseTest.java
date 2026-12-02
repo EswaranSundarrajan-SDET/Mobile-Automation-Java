@@ -1,21 +1,20 @@
 package com.automation.base;
 
 import com.automation.utils.DriverFactory;
-import io.appium.java_client.AppiumDriver;
-import java.net.MalformedURLException;
+import org.openqa.selenium.WebDriver;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 
-/** Owns the Appium session for each mobile test method. API tests run independently. */
+/** Opens and closes a browser for each web UI test. API-only tests run independently. */
 public abstract class BaseTest {
-    private final ThreadLocal<AppiumDriver> sessions = new ThreadLocal<>();
+    private final ThreadLocal<WebDriver> sessions = new ThreadLocal<>();
 
     @BeforeMethod(alwaysRun = true)
-    public void openSession() throws MalformedURLException {
+    public void openSession() {
         sessions.set(DriverFactory.create());
     }
 
-    protected AppiumDriver driver() {
+    protected WebDriver driver() {
         return sessions.get();
     }
 

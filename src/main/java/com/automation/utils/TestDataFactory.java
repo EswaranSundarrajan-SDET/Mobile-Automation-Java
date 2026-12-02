@@ -9,6 +9,6 @@ public final class TestDataFactory {
 
     public static CustomerRequest newCustomer() {
         String suffix = UUID.randomUUID().toString();
-        return new CustomerRequest("Mobile QA " + suffix, "qa+" + suffix + "@example.test");
+        return new CustomerRequest("Web QA " + suffix, "qa+" + suffix + "@example.test");
     }
 }

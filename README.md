@@ -1,79 +1,52 @@
-# Mobile-Automation-Java
+# Web UI and API Automation Framework for Java
 
-A Java 17, Maven and TestNG framework for native Android and iOS apps. It combines Appium page objects, W3C touch actions, driver-specific gesture commands, and JSON API clients.
+Selenium WebDriver exercises the web UI in Chrome. The Java HTTP client sends JSON API requests. A TestNG integration test creates a customer through the API, signs in through the browser, searches for the returned ID, and checks the displayed email against the submitted email.
 
-## Run the device-free tests
+## Run the tests
 
-Install JDK 17 or newer and Maven 3.8.6 or newer, then run this command from the repository root.
+Use JDK 17 or newer and Maven. Browser tests also need Chrome and a matching ChromeDriver on the system path or available to Selenium Manager.
 
-```sh
-mvn verify
-```
+| Command | Tests |
+| --- | --- |
+| `mvn verify` | All default API and web UI tests |
+| `mvn "-Dtest.groups=api" verify` | Login, customer creation and retrieval, order lookup, and bearer token rejection through HTTP |
+| `mvn "-Dtest.groups=ui" verify` | Rejected login in Chrome and lookup of an API-created customer in the browser |
+| `mvn "-Dweb.headless=false" "-Dtest.groups=ui" verify` | The same browser tests in a visible Chrome window |
+| `mvn -Plive verify` | Customer creation and browser lookup against a configured website and API |
 
-The default suite starts temporary HTTP servers on the local machine. It checks login, customer creation and retrieval, order lookup, and a rejected bearer token. It also starts an AndroidDriver and IOSDriver against a recording WebDriver endpoint and checks the gesture requests each sends. Physical gesture effects require a device. TestNG results are in `target/surefire-reports`.
+Each default test uses an isolated loopback HTTP fixture. UI tests open a fresh Chrome session per test and close it afterward. API-only tests run without a browser. GitHub Actions runs the API and UI groups in separate jobs. Results are written to `target/surefire-reports/`.
 
-## Project layout
+## Framework structure
 
 | Package under `com.automation` | Responsibility |
 | --- | --- |
-| `api` | `ApiClient` handles HTTP and JSON. `AuthApi`, `CustomerApi`, and `OrderApi` define endpoint contracts. |
-| `base` | `BasePage` shares explicit waits and UI actions. `BaseTest`, in test sources, opens and closes one Appium session per mobile test. |
-| `pages` | `LoginPage` and `CustomerPage` own app-specific accessibility IDs and screen interactions. |
-| `models` | `LoginRequest`, `CustomerRequest`, and `CustomerResponse` define JSON fields. |
-| `utils` | `DriverFactory` creates platform sessions. `ConfigReader` reads settings. `TestDataFactory` creates unique customers. `TouchGestures` and `NativeGestures` implement gestures. |
-| `tests.api`, `tests.gestures` | Exercise the HTTP clients and inspect Appium commands using local fixtures. |
-| `tests.integration` | `CustomerUiApiTest` creates a customer through the API, signs in on the device, and checks the email displayed by the app. |
+| `api` | `ApiClient` handles HTTP, JSON, and expected status codes. `AuthApi`, `CustomerApi`, and `OrderApi` define endpoint calls. |
+| `models` | `LoginRequest`, `CustomerRequest`, and `CustomerResponse` define the request and response fields. |
+| `base` | `BasePage` shares explicit waits and browser actions. In test sources, `BaseTest` manages each browser session. |
+| `pages` | `LoginPage` opens the login URL and submits credentials. `CustomerPage` searches by customer ID and reads the result. |
+| `utils` | `DriverFactory` starts Chrome. `ConfigReader` reads JVM properties and environment variables. `TestDataFactory` generates unique customer data. |
+| `tests.api`, `tests.ui`, `tests.integration` | API tests, browser tests, and the combined customer scenario. |
+| `tests.support` | Serves the test customer API and the HTML fixture in `src/test/resources/customer.html`. |
 
-## Perform gestures
+## Run against your test environment
 
-`TouchGestures` uses W3C pointer actions with viewport coordinates. `NativeGestures` uses `executeScript` and selects the native command for the current driver. Use a native app context for both. Choose coordinates inside the visible control or viewport.
+The live profile creates one customer in the configured environment. The website and API must use the same customer data. Export the settings below and run `mvn -Plive verify`. Each setting also accepts a lower-case, dot-separated JVM property, such as `-Dweb.login.url`.
 
-```java
-var touch = new TouchGestures(driver);
-touch.swipe(new Point(200, 600), new Point(200, 200));
-touch.longPress(new Point(160, 250), Duration.ofMillis(900));
-touch.dragAndDrop(new Point(90, 170), new Point(290, 400));
-
-var nativeGestures = new NativeGestures(driver);
-var list = (RemoteWebElement) driver.findElement(AppiumBy.accessibilityId("customer-list"));
-nativeGestures.swipe(list, NativeGestures.Direction.UP);
-nativeGestures.scroll(list, NativeGestures.Direction.DOWN);
-```
-
-| Gesture | W3C `TouchGestures` | Android `mobile:` command | iOS `mobile:` command |
-| --- | --- | --- | --- |
-| Tap / double-tap | `tap` / `doubleTap` | `clickGesture` / `doubleClickGesture` | `tap` / `doubleTap` |
-| Long press | `longPress` | `longClickGesture` | `touchAndHold` |
-| Swipe | `swipe` | `swipeGesture` | `swipe` |
-| Scroll a container | Swipe between two points inside the container | `scrollGesture` | `scroll` |
-| Drag and drop | `dragAndDrop` | `dragGesture` | `dragFromToForDuration` |
-| Pinch / zoom | `pinchOrZoom` with two pairs of points | `pinchCloseGesture` / `pinchOpenGesture` | `pinch` with scale below / above 1 |
-
-## Run the customer test on a device
-
-The mobile profile needs a test app and backend that share the same customer data. The sample assumes the following contract. Adapt `pages`, `models`, and `api` to match your application.
-
-| Sample endpoint (relative to `API_BASE_URL`) | Request | Expected result |
-| --- | --- | --- |
-| `POST auth/login` | `{ "username": ".", "password": "." }` | `200` with `{ "token": "." }` |
-| `POST customers` | Bearer token and `{ "name": ".", "email": "." }` | `201` with `{ "id": ".", "name": ".", "email": "." }` |
-| `GET customers/{id}` | Bearer token | `200` with the same customer fields |
-| `GET customers/{id}/orders` | Bearer token | `200` with a JSON array of order IDs |
-
-The example starts on a signed-out login screen with accessibility IDs `login-username`, `login-password`, and `login-submit`. After login it expects `customer-search`, `customer-search-submit`, and a `customer-email` element whose visible text is the selected customer's email. Each run creates a uniquely named customer in your test backend.
-
-Start Appium on a host that can access the device and the app binary. Use the UiAutomator2 driver for Android or XCUITest on a macOS host with Xcode for iOS. Configure the following settings through environment variables or equivalent lower-case, dot-separated JVM properties. For example, `APPIUM_URL` corresponds to `-Dappium.url=.`.
-
-| Setting | Value |
+| Setting | Purpose |
 | --- | --- |
-| `MOBILE_PLATFORM`, `MOBILE_DEVICE` | `android` or `ios`, and the device or simulator name |
-| `MOBILE_UDID` | Device identifier, particularly when multiple devices are connected |
-| `MOBILE_APP` | Appium-host path or URL for an APK, simulator `.app`, or device `.ipa` |
-| `ANDROID_PACKAGE`, `ANDROID_ACTIVITY` | Installed Android app launch details when omitting `MOBILE_APP` |
-| `IOS_BUNDLE_ID` | Installed iOS app identifier when omitting `MOBILE_APP` |
-| `APPIUM_URL` | Appium server URL, default `http://127.0.0.1:4723` |
-| `API_BASE_URL` | Customer backend URL, including any path prefix |
-| `TEST_USERNAME`, `TEST_PASSWORD` | Test account used by the API and the mobile app |
-| `WAIT_SECONDS` | Explicit wait timeout, default `15` |
+| `WEB_LOGIN_URL` | Full URL of the website login page |
+| `API_BASE_URL` | API base URL, including any path prefix |
+| `TEST_USERNAME`, `TEST_PASSWORD` | Test account accepted by the website and API |
+| `WEB_HEADLESS` | Optional. Chrome runs headless by default. Set to `false` to see the browser. |
+| `WAIT_SECONDS` | Optional explicit wait timeout. Default is 15 seconds. |
 
-With the settings exported in your shell, run `mvn -Pmobile verify`. This profile runs the live customer UI/API test. The default `mvn verify` command runs the device-free suite used by GitHub Actions.
+### Sample application contract
+
+| Endpoint relative to the API base URL | Expected behavior |
+| --- | --- |
+| `POST auth/login` | Accepts `username` and `password`. Returns HTTP 200 and a JSON `token`. |
+| `POST customers` | Accepts `name` and `email` with a bearer token. Returns HTTP 201 with `id`, `name`, and `email`. |
+| `GET customers/{id}` | Returns HTTP 200 and the customer details for an authenticated request. |
+| `GET customers/{id}/orders` | Returns HTTP 200 and a JSON array of order IDs. |
+
+The login page uses the HTML IDs `login-username`, `login-password`, and `login-submit`. The customer page uses `customer-search`, `customer-search-submit`, and `customer-email`. The rejected-login example reads `login-error`. Update these selectors in the page objects and the routes in the API clients to match your application.
